@@ -242,20 +242,42 @@
 }
 
 @media print {
-  body * {
-    visibility: hidden;
+  @page {
+    size: A4;
+    margin: 12mm;
   }
-  .sheet-a4, .sheet-a4 * {
-    visibility: visible;
+  .side,
+  .top,
+  .scrim,
+  .page-head,
+  .report-nav,
+  .export-layout > .card,
+  .preview-head,
+  #exportToast {
+    display: none !important;
+  }
+  .app,
+  .main,
+  .page,
+  .export-layout {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    background: #fff !important;
+  }
+  .sheet-wrapper {
+    background: #fff !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
   }
   .sheet-a4 {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    max-width: 100%;
-    box-shadow: none;
-    padding: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
   }
 }
 </style>
@@ -350,6 +372,7 @@
               <option value="last_month">Bulan Lalu (Oktober 2026)</option>
               <option value="q4">Kuartal IV 2026</option>
               <option value="year">Tahun 2026 Penuh</option>
+              <option value="all">Semua Periode Tersedia</option>
             </select>
           </div>
 
@@ -401,7 +424,7 @@
 
         <!-- Kolom Kanan: Live Document Sheet Preview -->
         <div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div class="preview-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
             <h3 style="font-size:1.05rem;font-weight:800;color:var(--ink)">Pratinjau Lembar Dokumen</h3>
             <span class="chip chip--neutral" style="font-size:.74rem">Skala Pratinjau 100% (Simulasi Cetak)</span>
           </div>
@@ -411,12 +434,12 @@
               <!-- Kop Surat -->
               <div class="sheet-header" id="docHeader">
                 <div>
-                  <div class="sheet-brand">Tailor<span>Hub</span> · JAHIT LESTARI</div>
-                  <div style="font-size:.78rem;color:#555;margin-top:2px">Jalan Veteran No. 42, Telp: (021) 555-0192 · Email: kontak@lestari.com</div>
+                  <div class="sheet-brand" id="docBrand">Tailor<span>Hub</span> · <em id="docBrandTenant" style="font-style:normal">JAHIT LESTARI</em></div>
+                  <div id="docContact" style="font-size:.78rem;color:#555;margin-top:2px">Jalan Veteran No. 42, Telp: (021) 555-0192 · Email: kontak@lestari.com</div>
                 </div>
                 <div class="sheet-meta">
-                  <div>No. Dokumen: <b>DOC-2026/RPT/1101</b></div>
-                  <div>Tanggal Cetak: <b>23 November 2026</b></div>
+                  <div>No. Dokumen: <b id="docNumber">DOC-2026/RPT/1101</b></div>
+                  <div>Tanggal Cetak: <b id="docPrintDate">23 November 2026</b></div>
                 </div>
               </div>
 
@@ -502,12 +525,12 @@
                 <div class="signature-box">
                   <div style="font-size:.78rem">Diverifikasi Admin:</div>
                   <div class="signature-line"></div>
-                  <div style="font-weight:700;font-size:.82rem">Staff Operasional</div>
+                  <div style="font-weight:700;font-size:.82rem" id="sigLeftName">Staff Operasional</div>
                 </div>
                 <div class="signature-box">
                   <div style="font-size:.78rem">Disahkan Pemilik:</div>
                   <div class="signature-line"></div>
-                  <div style="font-weight:700;font-size:.82rem">Pak Mardi (Pemilik)</div>
+                  <div style="font-weight:700;font-size:.82rem" id="sigRightName">Pak Mardi (Pemilik)</div>
                 </div>
               </div>
             </div>
@@ -518,39 +541,113 @@
   </div>
 </div>
 
-<!-- Toast Notifikasi Unduhan -->
-<div class="toast" id="toast" style="display:none;position:fixed;bottom:24px;right:24px;z-index:9999;background:var(--ink-900);color:#fff;border-radius:var(--r-m);padding:14px 20px;box-shadow:var(--shadow-l);align-items:center;gap:12px">
-  <svg width="20" height="20" style="color:var(--green)"><use href="#i-check"/></svg>
-  <span id="toastMsg">Berkas berhasil diunduh!</span>
+<!-- Toast Notifikasi Unduhan (ID unik agar tidak dihapus otomatis oleh app.js) -->
+<div class="toast" id="exportToast" style="display:none;position:fixed;bottom:24px;right:24px;z-index:9999;background:var(--ink-900);color:#fff;border-radius:var(--r-m);padding:14px 20px;box-shadow:var(--shadow-l);align-items:center;gap:12px">
+  <svg width="20" height="20" id="exportToastIcon" style="color:var(--green)"><use href="#i-check"/></svg>
+  <span id="exportToastMsg">Berkas berhasil diunduh!</span>
 </div>
 
 <script src="/assets/js/api.js"></script>
 <script>TH.requireAuth("/auth/login.html");</script>
 <script src="/assets/js/app.js"></script>
+<script src="/assets/js/pdf-report.js"></script>
 <script>
 var activeFormat = 'pdf';
-var liveExportData = { orders: null, income: null, customers: null };
+var liveExportData = { orders: null, income: null, customers: null, me: null, loaded: false, failed: false };
+var toastTimer = null;
 
-/* Cek Query Parameter (e.g. export.html?type=income) */
-(async function() {
+var PERIOD_META = {
+  month: {
+    label: 'Periode: 1 November 2026 – 30 November 2026',
+    fileTag: 'Nov2026',
+    start: '2026-11-01',
+    end: '2026-11-30'
+  },
+  last_month: {
+    label: 'Periode: 1 Oktober 2026 – 31 Oktober 2026',
+    fileTag: 'Okt2026',
+    start: '2026-10-01',
+    end: '2026-10-31'
+  },
+  q4: {
+    label: 'Periode: Kuartal IV (1 Okt 2026 – 31 Des 2026)',
+    fileTag: 'Q4-2026',
+    start: '2026-10-01',
+    end: '2026-12-31'
+  },
+  year: {
+    label: 'Periode: Tahun Penuh 2026',
+    fileTag: '2026',
+    start: '2026-01-01',
+    end: '2026-12-31'
+  },
+  all: {
+    label: 'Periode: Semua Data Tersedia',
+    fileTag: 'Semua',
+    start: null,
+    end: null
+  }
+};
+
+function formatIdDate(dateObj) {
+  var months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  return dateObj.getDate() + ' ' + months[dateObj.getMonth()] + ' ' + dateObj.getFullYear();
+}
+
+function inPeriod(dateStr, periodMeta) {
+  if (!periodMeta || (!periodMeta.start && !periodMeta.end)) return true;
+  if (!dateStr) return false;
+  var iso = String(dateStr).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  if (periodMeta.start && iso < periodMeta.start) return false;
+  if (periodMeta.end && iso > periodMeta.end) return false;
+  return true;
+}
+
+function showToast(message, isError) {
+  var toast = document.getElementById('exportToast');
+  var toastMsg = document.getElementById('exportToastMsg');
+  var toastIcon = document.getElementById('exportToastIcon');
+  if (!toast || !toastMsg) return;
+
+  toastMsg.textContent = message;
+  toast.style.background = isError ? '#8b261d' : 'var(--ink-900)';
+  if (toastIcon) toastIcon.style.display = isError ? 'none' : 'block';
+  toast.style.display = 'flex';
+
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () {
+    toast.style.display = 'none';
+  }, 3800);
+}
+
+/* Cek Query Parameter (e.g. export.html?type=income) & muat data asli */
+(async function () {
   var params = new URLSearchParams(window.location.search);
   var type = params.get('type');
   if (type) {
     var select = document.getElementById('reportTypeSelect');
-    if (select) {
+    if (select && Array.prototype.some.call(select.options, function (opt) { return opt.value === type; })) {
       select.value = type;
     }
   }
+  liveExportData.me = TH.me();
   try {
     var res = await Promise.all([
       TH.get('/api/reports/orders'),
       TH.get('/api/reports/income'),
-      TH.get('/api/customers')
+      TH.get('/api/customers'),
+      TH.get('/api/auth/me').catch(function () { return liveExportData.me; })
     ]);
     liveExportData.orders = res[0];
     liveExportData.income = res[1];
     liveExportData.customers = res[2];
-  } catch (e) {}
+    if (res[3]) liveExportData.me = res[3];
+    liveExportData.loaded = true;
+  } catch (e) {
+    liveExportData.failed = true;
+    showToast('Gagal memuat data laporan terbaru dari server.', true);
+  }
   updatePreview();
 })();
 
@@ -560,149 +657,378 @@ function selectFormat(fmt) {
   document.getElementById('fmtCsv').classList.toggle('is-selected', fmt === 'csv');
 }
 
+function buildReportModel(type, periodKey) {
+  var pMeta = PERIOD_META[periodKey] || PERIOD_META.month;
+  var me = liveExportData.me || {};
+  var tenant = me.tenant || {};
+  var user = me.user || {};
+
+  var tenantName = tenant.name || tenant.nama || 'Jahit Lestari';
+  var contactParts = [];
+  if (tenant.address) contactParts.push(tenant.address);
+  if (tenant.phone) contactParts.push('Telp: ' + tenant.phone);
+  if (tenant.email) contactParts.push('Email: ' + tenant.email);
+  var brandSubtitle = contactParts.length
+    ? contactParts.join(' · ')
+    : 'Manajemen Operasional & Produksi Jahit';
+
+  var now = new Date();
+  var docSuffix = { orders: 'ORD', income: 'INC', customers: 'CST', productivity: 'PRD' }[type] || 'RPT';
+  var docNumber = 'DOC-' + now.getFullYear() + '/' + docSuffix + '/' + pMeta.fileTag.toUpperCase();
+  var printDate = formatIdDate(now);
+
+  var ownerName = user.role === 'pemilik'
+    ? (user.name || user.nama || 'Pemilik') + ' (Pemilik)'
+    : 'Pemilik Usaha';
+  var staffVerifier = user.role !== 'pemilik' && (user.name || user.nama)
+    ? (user.name || user.nama)
+    : 'Staff Operasional';
+
+  var model = {
+    type: type,
+    periodKey: periodKey,
+    periodLabel: pMeta.label,
+    fileTag: pMeta.fileTag,
+    tenantName: tenantName,
+    brandTitle: 'TailorHub · ' + tenantName.toUpperCase(),
+    brandSubtitle: brandSubtitle,
+    docNumber: docNumber,
+    printDate: printDate,
+    sigLeftLabel: 'Diverifikasi Admin:',
+    sigLeftName: staffVerifier,
+    sigRightLabel: 'Disahkan Pemilik:',
+    sigRightName: ownerName,
+    footerNote: '* Dokumen ini dibuat otomatis melalui sistem manajemen operasional TailorHub. Sah tanpa cap basah jika telah diverifikasi secara digital.'
+  };
+
+  var rawOrders = (liveExportData.orders && Array.isArray(liveExportData.orders.orders))
+    ? liveExportData.orders.orders
+    : [];
+  var filteredOrders = rawOrders.filter(function (o) {
+    return inPeriod(o.entry_date, pMeta);
+  });
+
+  if (type === 'income') {
+    var rawPayments = (liveExportData.income && Array.isArray(liveExportData.income.payments))
+      ? liveExportData.income.payments
+      : [];
+    var filteredPayments = rawPayments.filter(function (p) {
+      return inPeriod(p.paid_at || p.created_at, pMeta);
+    });
+    var totalIncome = 0;
+    var totalPelunasan = 0;
+    var totalDp = 0;
+    filteredPayments.forEach(function (p) {
+      var amt = Number(p.amount) || 0;
+      totalIncome += amt;
+      if (p.type === 'pelunasan') totalPelunasan += amt;
+      else totalDp += amt;
+    });
+
+    model.title = 'REKAPITULASI LAPORAN PEMASUKAN & ARUS KAS';
+    model.kpis = [
+      { label: 'Total Pemasukan', value: TH.rupiah(totalIncome), tone: 'ink' },
+      { label: 'Pelunasan Masuk', value: TH.rupiah(totalPelunasan), tone: 'green' },
+      { label: 'Uang Muka (DP)', value: TH.rupiah(totalDp), tone: 'clay' }
+    ];
+    model.columns = ['No', 'Kode Pesanan', 'Pelanggan', 'Jenis Bayar', 'Metode', 'Nominal'];
+    model.rows = filteredPayments.map(function (p, idx) {
+      var jenis = p.type === 'pelunasan' ? 'Pelunasan' : 'Uang Muka (DP)';
+      return [
+        String(idx + 1),
+        p.code || ('PAY-' + p.id),
+        p.customer || '-',
+        jenis,
+        (p.method || '-').toUpperCase(),
+        TH.rupiah(p.amount || 0)
+      ];
+    });
+    model.csvColumns = ['ID', 'Kode Pesanan', 'Pelanggan', 'Jenis', 'Metode', 'Nominal', 'Tanggal'];
+    model.csvRows = filteredPayments.map(function (p) {
+      return [p.id, p.code || '-', p.customer || '-', p.type || '-', p.method || '-', p.amount || 0, p.paid_at || p.created_at || '-'];
+    });
+    return model;
+  }
+
+  if (type === 'customers') {
+    var customers = (liveExportData.customers && Array.isArray(liveExportData.customers.data))
+      ? liveExportData.customers.data.slice()
+      : [];
+    customers.sort(function (a, b) {
+      return (Number(b.total_value) || 0) - (Number(a.total_value) || 0);
+    });
+    var totalCust = customers.length;
+    var repeatCust = customers.filter(function (c) { return (Number(c.order_count) || 0) >= 2; }).length;
+    var totalCustValue = customers.reduce(function (sum, c) { return sum + (Number(c.total_value) || 0); }, 0);
+    var repeatPct = totalCust > 0 ? Math.round((repeatCust / totalCust) * 1000) / 10 : 0;
+
+    model.title = 'DAFTAR ANALISIS PELANGGAN & TINGKAT LOYALITAS';
+    model.kpis = [
+      { label: 'Total Pelanggan', value: totalCust + ' Akun', tone: 'ink' },
+      { label: 'Total Transaksi', value: TH.rupiah(totalCustValue), tone: 'green' },
+      { label: 'Rasio Repeat Order', value: String(repeatPct).replace('.', ',') + '%', tone: 'clay' }
+    ];
+    model.columns = ['Rank', 'Nama Pelanggan', 'Telepon / Wilayah', 'Pesanan', 'Total Belanja', 'Loyalitas'];
+    model.rows = customers.map(function (c, idx) {
+      var cnt = Number(c.order_count) || 0;
+      var val = Number(c.total_value) || 0;
+      var tier = val >= 5000000 || cnt >= 5 ? 'Platinum' : cnt >= 2 ? 'Repeat' : 'Reguler';
+      var contact = [c.phone, c.address].filter(Boolean).join(' · ') || '-';
+      return [
+        String(idx + 1),
+        c.name || '-',
+        contact,
+        cnt + ' Pesanan',
+        TH.rupiah(val),
+        tier
+      ];
+    });
+    model.csvColumns = ['ID', 'Nama', 'Telepon', 'Email', 'Alamat', 'Jumlah Pesanan', 'Total Belanja'];
+    model.csvRows = customers.map(function (c) {
+      return [c.id, c.name || '-', c.phone || '-', c.email || '-', c.address || '-', c.order_count || 0, c.total_value || 0];
+    });
+    return model;
+  }
+
+  if (type === 'productivity') {
+    var byStaffBase = (liveExportData.orders && Array.isArray(liveExportData.orders.byStaff))
+      ? liveExportData.orders.byStaff
+      : [];
+    var roleLabels = { pemilik: 'Pemilik / Kepala Produksi', admin: 'Admin Operasional', staff: 'Penjahit / Produksi' };
+    var staffMap = {};
+    byStaffBase.forEach(function (u) {
+      staffMap[u.name] = {
+        name: u.name,
+        roleLabel: roleLabels[u.role] || u.role || 'Staff',
+        totalOrders: 0,
+        totalPcs: 0,
+        doneOrders: 0
+      };
+    });
+    filteredOrders.forEach(function (o) {
+      var pic = o.assignee || 'Belum Ditugaskan';
+      if (!staffMap[pic]) {
+        staffMap[pic] = { name: pic, roleLabel: 'Tim Produksi', totalOrders: 0, totalPcs: 0, doneOrders: 0 };
+      }
+      staffMap[pic].totalOrders += 1;
+      staffMap[pic].totalPcs += Number(o.qty) || 0;
+      if (o.production_status === 'Selesai' || o.production_status === 'Diambil') {
+        staffMap[pic].doneOrders += 1;
+      }
+    });
+
+    var staffRows = Object.keys(staffMap).map(function (k) { return staffMap[k]; })
+      .sort(function (a, b) { return b.totalPcs - a.totalPcs || b.totalOrders - a.totalOrders; });
+    var totalPcsAll = staffRows.reduce(function (s, st) { return s + st.totalPcs; }, 0);
+    var totalOrdersAll = staffRows.reduce(function (s, st) { return s + st.totalOrders; }, 0);
+    var totalDoneAll = staffRows.reduce(function (s, st) { return s + st.doneOrders; }, 0);
+    var avgPcs = staffRows.length ? Math.round((totalPcsAll / staffRows.length) * 10) / 10 : 0;
+    var doneRate = totalOrdersAll > 0 ? Math.round((totalDoneAll / totalOrdersAll) * 1000) / 10 : 0;
+
+    model.title = 'EVALUASI PRODUKTIVITAS STAFF & PENJAHIT';
+    model.kpis = [
+      { label: 'Total Anggota Tim', value: staffRows.length + ' Orang', tone: 'ink' },
+      { label: 'Rata-rata Output', value: String(avgPcs).replace('.', ',') + ' Pcs / org', tone: 'green' },
+      { label: 'Penyelesaian Periode', value: String(doneRate).replace('.', ',') + '%', tone: 'clay' }
+    ];
+    model.columns = ['No', 'Nama Staff', 'Peran', 'Pesanan', 'Output (Pcs)', 'Selesai'];
+    model.rows = staffRows.map(function (st, idx) {
+      var pct = st.totalOrders > 0 ? Math.round((st.doneOrders / st.totalOrders) * 100) + '%' : '-';
+      return [
+        String(idx + 1),
+        st.name,
+        st.roleLabel,
+        st.totalOrders + ' Pesanan',
+        st.totalPcs + ' Pcs',
+        st.doneOrders + ' (' + pct + ')'
+      ];
+    });
+    model.csvColumns = ['No', 'Nama Staff', 'Peran', 'Total Pesanan', 'Total Pcs', 'Pesanan Selesai'];
+    model.csvRows = staffRows.map(function (st, idx) {
+      return [idx + 1, st.name, st.roleLabel, st.totalOrders, st.totalPcs, st.doneOrders];
+    });
+    return model;
+  }
+
+  // Default: orders
+  var doneCount = 0;
+  var totalValue = 0;
+  var todayIso = new Date().toISOString().slice(0, 10);
+  var overdueCount = 0;
+  filteredOrders.forEach(function (o) {
+    totalValue += Number(o.price) || 0;
+    var isDone = o.production_status === 'Selesai' || o.production_status === 'Diambil';
+    if (isDone) doneCount += 1;
+    else if (o.deadline && String(o.deadline).slice(0, 10) < todayIso) overdueCount += 1;
+  });
+  var ontimePct = filteredOrders.length > 0
+    ? Math.max(0, Math.round(((filteredOrders.length - overdueCount) / filteredOrders.length) * 1000) / 10)
+    : 100;
+
+  model.title = 'REKAPITULASI LAPORAN PESANAN & PRODUKSI';
+  model.kpis = [
+    { label: 'Total Volume', value: filteredOrders.length + ' Pesanan', tone: 'ink' },
+    { label: 'Status Penyelesaian', value: doneCount + ' Selesai', tone: 'green' },
+    { label: 'Ketepatan Waktu', value: String(ontimePct).replace('.', ',') + '%', tone: 'clay' }
+  ];
+  model.columns = ['No', 'Kode', 'Nama Pelanggan', 'Deskripsi Busana', 'Nominal', 'Status'];
+  model.rows = filteredOrders.map(function (o, idx) {
+    var desc = (o.type || 'Busana') + (o.qty ? ' (' + o.qty + ' pcs)' : '');
+    return [
+      String(idx + 1),
+      o.code || '-',
+      o.customer || '-',
+      desc,
+      TH.rupiah(o.price || 0),
+      o.production_status || '-'
+    ];
+  });
+  model.csvColumns = ['Kode', 'Pelanggan', 'Jenis', 'Qty', 'Status Produksi', 'Status Bayar', 'Total Harga', 'Tanggal Masuk', 'Deadline'];
+  model.csvRows = filteredOrders.map(function (o) {
+    return [
+      o.code || '-',
+      o.customer || '-',
+      o.type || '-',
+      o.qty || 0,
+      o.production_status || '-',
+      o.payment_status || '-',
+      o.price || 0,
+      o.entry_date || '-',
+      o.deadline || '-'
+    ];
+  });
+  return model;
+}
+
+function buildPreviewTableEl(model) {
+  var table = document.createElement('table');
+  table.className = 'sheet-table';
+  table.id = 'previewTable';
+
+  var thead = document.createElement('thead');
+  var headRow = document.createElement('tr');
+  model.columns.forEach(function (col) {
+    var th = document.createElement('th');
+    th.textContent = col;
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+
+  var tbody = document.createElement('tbody');
+  if (!model.rows.length) {
+    var emptyRow = document.createElement('tr');
+    var emptyCell = document.createElement('td');
+    emptyCell.colSpan = model.columns.length;
+    emptyCell.style.textAlign = 'center';
+    emptyCell.style.color = '#777';
+    emptyCell.style.padding = '20px';
+    emptyCell.textContent = liveExportData.loaded
+      ? 'Tidak ada data pada periode yang dipilih.'
+      : 'Memuat data laporan...';
+    emptyRow.appendChild(emptyCell);
+    tbody.appendChild(emptyRow);
+  } else {
+    model.rows.forEach(function (row) {
+      var tr = document.createElement('tr');
+      row.forEach(function (cell, idx) {
+        var td = document.createElement('td');
+        if (idx === 1) {
+          var b = document.createElement('b');
+          b.textContent = cell;
+          td.appendChild(b);
+        } else {
+          td.textContent = cell;
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+  table.appendChild(tbody);
+  return table;
+}
+
 function updatePreview() {
   var type = document.getElementById('reportTypeSelect').value;
   var period = document.getElementById('reportPeriodSelect').value;
-  var title = document.getElementById('previewTitle');
-  var periodText = document.getElementById('previewPeriod');
-  var header = document.getElementById('docHeader');
-  var sig = document.getElementById('docSig');
+  var includeHeader = document.getElementById('optHeader').checked;
+  var includeSig = document.getElementById('optSig').checked;
+
+  var model = buildReportModel(type, period);
+
+  document.getElementById('docHeader').style.display = includeHeader ? 'flex' : 'none';
+  document.getElementById('docSig').style.display = includeSig ? 'flex' : 'none';
+
+  document.getElementById('docBrandTenant').textContent = model.tenantName.toUpperCase();
+  document.getElementById('docContact').textContent = model.brandSubtitle;
+  document.getElementById('docNumber').textContent = model.docNumber;
+  document.getElementById('docPrintDate').textContent = model.printDate;
+  document.getElementById('sigLeftName').textContent = model.sigLeftName;
+  document.getElementById('sigRightName').textContent = model.sigRightName;
+
+  document.getElementById('previewTitle').textContent = model.title;
+  document.getElementById('previewPeriod').textContent = model.periodLabel;
+
+  var kpiLabels = ['lblVol', 'lblDone', 'lblRate'];
+  var kpiVals = ['sumVol', 'sumDone', 'sumRate'];
+  model.kpis.forEach(function (kpi, idx) {
+    document.getElementById(kpiLabels[idx]).textContent = kpi.label;
+    document.getElementById(kpiVals[idx]).textContent = kpi.value;
+  });
+
   var container = document.getElementById('tablePreviewContainer');
-
-  header.style.display = document.getElementById('optHeader').checked ? 'flex' : 'none';
-  sig.style.display = document.getElementById('optSig').checked ? 'flex' : 'none';
-
-  /* Update Periode Text */
-  if (period === 'last_month') {
-    periodText.textContent = 'Periode: 1 Oktober 2026 – 31 Oktober 2026';
-  } else if (period === 'q4') {
-    periodText.textContent = 'Periode: Kuartal IV (1 Okt 2026 – 31 Des 2026)';
-  } else if (period === 'year') {
-    periodText.textContent = 'Periode: Tahun Penuh 2026';
-  } else {
-    periodText.textContent = 'Periode: 1 November 2026 – 30 November 2026';
-  }
-
-  /* Update Data Sesuai Jenis Laporan */
-  if (type === 'income') {
-    title.textContent = 'REKAPITULASI LAPORAN PEMASUKAN & ARUS KAS';
-    document.getElementById('lblVol').textContent = 'Total Pemasukan';
-    document.getElementById('sumVol').textContent = 'Rp42.650.000';
-    document.getElementById('lblDone').textContent = 'Pelunasan Masuk';
-    document.getElementById('sumDone').textContent = 'Rp25.850.000';
-    document.getElementById('lblRate').textContent = 'Uang Muka (DP)';
-    document.getElementById('sumRate').textContent = 'Rp16.800.000';
-
-    container.innerHTML = '<table class="sheet-table">' +
-      '<thead><tr><th>No</th><th>Invoice</th><th>Pelanggan</th><th>Jenis Bayar</th><th>Metode</th><th>Nominal</th></tr></thead>' +
-      '<tbody>' +
-      '<tr><td>1</td><td><b>INV-2026-1188</b></td><td>PT Surya Perkasa</td><td>Pelunasan 100%</td><td>Transfer BCA</td><td>Rp12.500.000</td></tr>' +
-      '<tr><td>2</td><td><b>INV-2026-1187</b></td><td>Ibu Rina Sasmita</td><td>Uang Muka DP 50%</td><td>QRIS Mandiri</td><td>Rp2.400.000</td></tr>' +
-      '<tr><td>3</td><td><b>INV-2026-1186</b></td><td>Bpk. Hendra Gunawan</td><td>Pelunasan 100%</td><td>Transfer BCA</td><td>Rp3.900.000</td></tr>' +
-      '<tr><td>4</td><td><b>INV-2026-1185</b></td><td>Dinas Perhubungan</td><td>Uang Muka DP 40%</td><td>Transfer Jatim</td><td>Rp1.360.000</td></tr>' +
-      '</tbody></table>';
-
-  } else if (type === 'customers') {
-    title.textContent = 'DAFTAR ANALISIS PELANGGAN & TINGKAT LOYALITAS';
-    document.getElementById('lblVol').textContent = 'Total Pelanggan';
-    document.getElementById('sumVol').textContent = '142 Akun';
-    document.getElementById('lblDone').textContent = 'Pelanggan Baru';
-    document.getElementById('sumDone').textContent = '+18 Akun';
-    document.getElementById('lblRate').textContent = 'Rasio Repeat Order';
-    document.getElementById('sumRate').textContent = '68,4%';
-
-    container.innerHTML = '<table class="sheet-table">' +
-      '<thead><tr><th>Rank</th><th>Nama Pelanggan</th><th>Segmen Profil</th><th>Pesanan</th><th>Total Belanja</th><th>Loyalitas</th></tr></thead>' +
-      '<tbody>' +
-      '<tr><td>1</td><td><b>PT Surya Perkasa</b></td><td>Korporat / B2B</td><td>12 Pesanan</td><td>Rp48.500.000</td><td>Platinum</td></tr>' +
-      '<tr><td>2</td><td><b>Ibu Rina Sasmita</b></td><td>VIP Perorangan</td><td>8 Pesanan</td><td>Rp24.200.000</td><td>Gold VIP</td></tr>' +
-      '<tr><td>3</td><td><b>Dinas Perhubungan</b></td><td>Instansi Pemerintah</td><td>5 Pesanan</td><td>Rp18.900.000</td><td>Gold VIP</td></tr>' +
-      '<tr><td>4</td><td><b>Bpk. Hendra Gunawan</b></td><td>Jas & Formal</td><td>6 Pesanan</td><td>Rp14.350.000</td><td>Silver</td></tr>' +
-      '</tbody></table>';
-
-  } else if (type === 'productivity') {
-    title.textContent = 'EVALUASI PRODUKTIVITAS STAFF & PENJAHIT BENGKEL';
-    document.getElementById('lblVol').textContent = 'Total Penjahit';
-    document.getElementById('sumVol').textContent = '4 Orang';
-    document.getElementById('lblDone').textContent = 'Rata Output';
-    document.getElementById('sumDone').textContent = '21,5 Pcs / org';
-    document.getElementById('lblRate').textContent = 'Ketepatan Tenggat';
-    document.getElementById('sumRate').textContent = '96,5%';
-
-    container.innerHTML = '<table class="sheet-table">' +
-      '<thead><tr><th>No</th><th>Nama Staff</th><th>Posisi & Spesialisasi</th><th>Output Selesai</th><th>Rata Durasi</th><th>Tepat Waktu</th></tr></thead>' +
-      '<tbody>' +
-      '<tr><td>1</td><td><b>Pak Mardi</b></td><td>Master Cutter (Pola & Ukur)</td><td>28 Pcs</td><td>2,8 Hari</td><td>100%</td></tr>' +
-      '<tr><td>2</td><td><b>Mas Joko</b></td><td>Penjahit Senior Jas Formal</td><td>32 Pcs</td><td>2,2 Hari</td><td>94%</td></tr>' +
-      '<tr><td>3</td><td><b>Mbak Siti</b></td><td>Penjahit Seragam & Kemeja</td><td>45 Pcs</td><td>1,8 Hari</td><td>98%</td></tr>' +
-      '<tr><td>4</td><td><b>Mbak Anisa</b></td><td>Finishing, Payet & QC</td><td>86 Pcs (QC)</td><td>0,5 Hari</td><td>95,3%</td></tr>' +
-      '</tbody></table>';
-
-  } else {
-    title.textContent = 'REKAPITULASI LAPORAN PESANAN & PRODUKSI';
-    document.getElementById('lblVol').textContent = 'Total Volume';
-    document.getElementById('sumVol').textContent = '128 Pesanan';
-    document.getElementById('lblDone').textContent = 'Status Penyelesaian';
-    document.getElementById('sumDone').textContent = '86 Selesai';
-    document.getElementById('lblRate').textContent = 'Ketepatan Waktu';
-    document.getElementById('sumRate').textContent = '96,5%';
-
-    container.innerHTML = '<table class="sheet-table">' +
-      '<thead><tr><th>No</th><th>Kode</th><th>Nama Pelanggan</th><th>Deskripsi Busana</th><th>Nominal</th><th>Status</th></tr></thead>' +
-      '<tbody>' +
-      '<tr><td>1</td><td><b>TH-2035</b></td><td>PT Surya Perkasa</td><td>Seragam PDL Korporat (50 pcs)</td><td>Rp12.500.000</td><td>Selesai</td></tr>' +
-      '<tr><td>2</td><td><b>TH-2028</b></td><td>Ibu Rina Sasmita</td><td>Kebaya Pengantin Full Payet</td><td>Rp4.800.000</td><td>Proses Jahit</td></tr>' +
-      '<tr><td>3</td><td><b>TH-2040</b></td><td>Bpk. Hendra Gunawan</td><td>Jas Formal Wol Premium (2 set)</td><td>Rp3.900.000</td><td>Selesai</td></tr>' +
-      '<tr><td>4</td><td><b>TH-2041</b></td><td>Dinas Perhubungan</td><td>Kemeja Batik Katun (20 pcs)</td><td>Rp3.400.000</td><td>Pola & Potong</td></tr>' +
-      '</tbody></table>';
-  }
+  container.textContent = '';
+  container.appendChild(buildPreviewTableEl(model));
 }
 
 function triggerDownload() {
+  var btn = document.getElementById('btnDownload');
   var type = document.getElementById('reportTypeSelect').value;
-  var ext = activeFormat === 'pdf' ? '.pdf' : '.csv';
-  var fileName = 'TailorHub-Laporan-' + type + '-Nov2026' + ext;
+  var period = document.getElementById('reportPeriodSelect').value;
+  var includeHeader = document.getElementById('optHeader').checked;
+  var includeSig = document.getElementById('optSig').checked;
 
-  if (activeFormat === 'csv') {
-    var rows = [];
-    if (type === 'income' && liveExportData.income && liveExportData.income.payments) {
-      rows.push(['ID', 'Kode Pesanan', 'Pelanggan', 'Jenis', 'Metode', 'Nominal', 'Tanggal']);
-      liveExportData.income.payments.forEach(function (p) {
-        rows.push([p.id, p.code, p.customer || '-', p.type, p.method || '-', p.amount, p.paid_at || p.created_at || '-']);
-      });
-    } else if (type === 'customers' && liveExportData.customers && liveExportData.customers.data) {
-      rows.push(['ID', 'Nama', 'Telepon', 'Email', 'Alamat', 'Jumlah Pesanan', 'Total Belanja']);
-      liveExportData.customers.data.forEach(function (c) {
-        rows.push([c.id, c.name, c.phone || '-', c.email || '-', c.address || '-', c.order_count || 0, c.total_value || 0]);
-      });
-    } else if (liveExportData.orders && liveExportData.orders.orders) {
-      rows.push(['Kode', 'Pelanggan', 'Jenis', 'Qty', 'Status Produksi', 'Status Bayar', 'Total Harga', 'Deadline']);
-      liveExportData.orders.orders.forEach(function (o) {
-        rows.push([o.code, o.customer || '-', o.type, o.qty, o.production_status, o.payment_status, o.price, o.deadline || '-']);
-      });
-    }
-    if (rows.length) {
-      var csvContent = rows.map(function (r) {
-        return r.map(function (cell) { return '"' + String(cell == null ? '' : cell).replace(/"/g, '""') + '"'; }).join(',');
-      }).join('\n');
+  var model = buildReportModel(type, period);
+  var ext = activeFormat === 'pdf' ? '.pdf' : '.csv';
+  var fileName = 'TailorHub-Laporan-' + type + '-' + model.fileTag + ext;
+
+  if (btn) btn.disabled = true;
+  try {
+    if (activeFormat === 'csv') {
+      var allRows = [model.csvColumns].concat(model.csvRows);
+      var csvContent = '\uFEFF' + allRows.map(function (r) {
+        return r.map(function (cell) {
+          return '"' + String(cell == null ? '' : cell).replace(/"/g, '""') + '"';
+        }).join(',');
+      }).join('\r\n');
       var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
       var link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
+      link.href = url;
       link.download = fileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      showToast('Dokumen ' + fileName + ' berhasil disiapkan dan diunduh!');
+    } else {
+      if (!window.THPdfReport || typeof window.THPdfReport.download !== 'function') {
+        throw new Error('Modul generator PDF belum siap.');
+      }
+      window.THPdfReport.download(model, {
+        includeHeader: includeHeader,
+        includeSignatures: includeSig,
+        fileName: fileName
+      });
+      showToast('Dokumen PDF ' + fileName + ' berhasil disiapkan dan diunduh!');
     }
+  } catch (err) {
+    console.error('Gagal mengekspor laporan:', err);
+    showToast('Gagal mengunduh berkas: ' + (err && err.message ? err.message : 'terjadi kesalahan.'), true);
+  } finally {
+    if (btn) btn.disabled = false;
   }
-
-  var toast = document.getElementById('toast');
-  var toastMsg = document.getElementById('toastMsg');
-  toastMsg.textContent = 'Dokumen ' + fileName + ' berhasil disiapkan dan diunduh!';
-  toast.style.display = 'flex';
-
-  setTimeout(function() {
-    toast.style.display = 'none';
-  }, 3500);
 }
 </script>
 <script src="/assets/js/app-shell.js"></script>
