@@ -341,7 +341,7 @@
 
             <div class="pay-item">
               <div class="pay-head">
-                <span class="pay-name">Tunai / Cash di Bengkel</span>
+                <span class="pay-name">Tunai / Cash di Toko</span>
                 <span class="pay-val">Rp4.300.000 (10,1%)</span>
               </div>
               <div class="progress-track">
@@ -506,23 +506,60 @@
     if (d && Array.isArray(d.payments) && d.payments.length) {
       var tbody = document.querySelector("#paymentsTable tbody");
       if (tbody) {
-        tbody.innerHTML = d.payments.map(function (p) {
+        tbody.textContent = "";
+        d.payments.forEach(function (p) {
           var rowType = p.type === "pelunasan" ? "lunas" : "dp";
           var chipCls = p.type === "pelunasan" ? "chip--paid" : "chip--dp";
           var label = p.type === "pelunasan" ? "Pelunasan" : "Uang Muka (DP)";
-          return (
-            "<tr data-type='" + rowType + "'>" +
-              "<td><b>INV-" + TH.esc(p.id) + "</b></td>" +
-              "<td>" + TH.esc(p.paid_at || p.created_at || "-") + "</td>" +
-              "<td>" + TH.esc(p.customer || "-") + "</td>" +
-              "<td>" + TH.esc(p.code) + " (" + TH.esc(p.order_type || "-") + ")</td>" +
-              "<td><span class='chip " + chipCls + "'>" + label + "</span></td>" +
-              "<td>" + TH.esc((p.method || "tunai").toUpperCase()) + "</td>" +
-              "<td><b style='color:var(--green)'>" + TH.rupiah(p.amount) + "</b></td>" +
-              "<td><span class='chip chip--done'>Diterima</span></td>" +
-            "</tr>"
-          );
-        }).join("");
+
+          var tr = document.createElement("tr");
+          tr.setAttribute("data-type", rowType);
+
+          var tdInv = document.createElement("td");
+          var bInv = document.createElement("b");
+          bInv.textContent = "INV-" + p.id;
+          tdInv.appendChild(bInv);
+
+          var tdDate = document.createElement("td");
+          tdDate.textContent = p.paid_at || p.created_at || "-";
+
+          var tdCust = document.createElement("td");
+          tdCust.textContent = p.customer || "-";
+
+          var tdOrder = document.createElement("td");
+          tdOrder.textContent = (p.code || "-") + " (" + (p.order_type || "-") + ")";
+
+          var tdType = document.createElement("td");
+          var typeChip = document.createElement("span");
+          typeChip.className = "chip " + chipCls;
+          typeChip.textContent = label;
+          tdType.appendChild(typeChip);
+
+          var tdMethod = document.createElement("td");
+          tdMethod.textContent = (p.method || "tunai").toUpperCase();
+
+          var tdAmt = document.createElement("td");
+          var bAmt = document.createElement("b");
+          bAmt.style.color = "var(--green)";
+          bAmt.textContent = TH.rupiah(p.amount);
+          tdAmt.appendChild(bAmt);
+
+          var tdStatus = document.createElement("td");
+          var stChip = document.createElement("span");
+          stChip.className = "chip chip--done";
+          stChip.textContent = "Diterima";
+          tdStatus.appendChild(stChip);
+
+          tr.appendChild(tdInv);
+          tr.appendChild(tdDate);
+          tr.appendChild(tdCust);
+          tr.appendChild(tdOrder);
+          tr.appendChild(tdType);
+          tr.appendChild(tdMethod);
+          tr.appendChild(tdAmt);
+          tr.appendChild(tdStatus);
+          tbody.appendChild(tr);
+        });
       }
     }
   } catch (e) {

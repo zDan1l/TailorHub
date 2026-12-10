@@ -261,8 +261,8 @@
             <span>/</span>
             <b>Produktivitas</b>
           </nav>
-          <h1>Laporan Produktivitas Staff & Bengkel</h1>
-          <p class="sub">Monitoring beban kerja penjahit, evaluasi durasi rata-rata pengerjaan busana, dan kapasitas produksi bengkel jahit.</p>
+          <h1>Laporan Produktivitas Staff & Penjahit</h1>
+          <p class="sub">Monitoring beban kerja penjahit, evaluasi durasi rata-rata pengerjaan busana, dan kapasitas produksi rumah jahit.</p>
         </div>
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
           <a href="index.html" class="btn btn--outline">
@@ -298,7 +298,7 @@
           <span class="kpi-ic" style="background:#7c3aed"><svg width="21" height="21"><use href="#i-scissors"/></svg></span>
           <small>Penjahit & Pembuat Pola</small>
           <b>4 Orang</b>
-          <div class="kpi-foot">Kapasitas aktif bengkel</div>
+          <div class="kpi-foot">Kapasitas aktif produksi</div>
         </div>
 
         <div class="kpi">
@@ -319,7 +319,7 @@
           <span class="kpi-ic" style="background:var(--indigo)"><svg width="21" height="21"><use href="#i-users"/></svg></span>
           <small>Ketepatan Tenggat</small>
           <b>96,5%</b>
-          <div class="kpi-foot">Standar kualitas bengkel</div>
+          <div class="kpi-foot">Standar kualitas produksi</div>
         </div>
       </section>
 
@@ -463,14 +463,14 @@
         </div>
       </div>
 
-      <!-- Panel Efisiensi & Kapasitas Bengkel (.cols: 1.5fr / 1fr) -->
+      <!-- Panel Efisiensi & Kapasitas Produksi (.cols: 1.5fr / 1fr) -->
       <section class="cols">
         <!-- Kolom Kiri: Kapasitas Beban Kerja per Tahapan -->
         <div class="card">
           <div class="card-head">
             <div>
               <h3>Kapasitas Beban Kerja per Tahapan</h3>
-              <p class="sub" style="margin:2px 0 0">Tingkat utilisasi kapasitas peralatan dan meja kerja bengkel</p>
+              <p class="sub" style="margin:2px 0 0">Tingkat utilisasi kapasitas peralatan dan meja kerja produksi</p>
             </div>
             <span class="chip chip--success">Optimal (Tidak Bottleneck)</span>
           </div>
@@ -523,7 +523,7 @@
           <div class="card-head">
             <div>
               <h3>Rekomendasi Operasional</h3>
-              <p class="sub" style="margin:2px 0 0">Analisa efisiensi perputaran bengkel</p>
+              <p class="sub" style="margin:2px 0 0">Analisa efisiensi perputaran produksi</p>
             </div>
           </div>
 
@@ -550,7 +550,7 @@
       <section class="card" style="margin-top:24px">
         <div class="card-head">
           <div>
-            <h3>Penugasan Pesanan Aktif di Bengkel</h3>
+            <h3>Penugasan Pesanan Aktif Tim Produksi</h3>
             <p class="sub" style="margin:2px 0 0">Distribusi pesanan yang saat ini sedang dikerjakan masing-masing penjahit</p>
           </div>
           <span class="chip chip--neutral">35 Pesanan Sedang Berjalan</span>
@@ -655,20 +655,58 @@
         var activeOrders = d.orders.filter(function (o) {
           return o.production_status !== "Selesai" && o.production_status !== "Diambil";
         });
-        tbody.innerHTML = activeOrders.map(function (o) {
+        tbody.textContent = "";
+        activeOrders.forEach(function (o) {
           var pic = o.assignee || "Tim Produksi";
-          return (
-            "<tr>" +
-              "<td><div style='display:flex;align-items:center;gap:10px'><span style='width:30px;height:30px;border-radius:8px;background:var(--clay-100);color:var(--clay-800);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:.76rem'>" + TH.esc(initials(pic)) + "</span><b>" + TH.esc(pic) + "</b></div></td>" +
-              "<td><b>" + TH.esc(o.code) + "</b></td>" +
-              "<td>" + TH.esc(o.customer || "-") + "</td>" +
-              "<td>" + TH.esc(o.type) + " (" + TH.esc(o.qty) + " pcs)</td>" +
-              "<td><span class='chip " + TH.statusChip(o.production_status) + "'>" + TH.esc(o.production_status) + "</span></td>" +
-              "<td>" + TH.esc(o.deadline || "—") + "</td>" +
-              "<td><span class='chip chip--neutral'>Aktif</span></td>" +
-            "</tr>"
-          );
-        }).join("");
+          var tr = document.createElement("tr");
+
+          var tdPic = document.createElement("td");
+          var wrap = document.createElement("div");
+          wrap.style.cssText = "display:flex;align-items:center;gap:10px";
+          var ava = document.createElement("span");
+          ava.style.cssText = "width:30px;height:30px;border-radius:8px;background:var(--clay-100);color:var(--clay-800);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:.76rem";
+          ava.textContent = initials(pic);
+          var bPic = document.createElement("b");
+          bPic.textContent = pic;
+          wrap.appendChild(ava);
+          wrap.appendChild(bPic);
+          tdPic.appendChild(wrap);
+
+          var tdCode = document.createElement("td");
+          var bCode = document.createElement("b");
+          bCode.textContent = o.code || "-";
+          tdCode.appendChild(bCode);
+
+          var tdCust = document.createElement("td");
+          tdCust.textContent = o.customer || "-";
+
+          var tdItem = document.createElement("td");
+          tdItem.textContent = (o.type || "-") + " (" + (o.qty || 0) + " pcs)";
+
+          var tdStat = document.createElement("td");
+          var stChip = document.createElement("span");
+          stChip.className = "chip " + TH.statusChip(o.production_status);
+          stChip.textContent = o.production_status || "-";
+          tdStat.appendChild(stChip);
+
+          var tdDeadline = document.createElement("td");
+          tdDeadline.textContent = o.deadline || "—";
+
+          var tdPriority = document.createElement("td");
+          var prChip = document.createElement("span");
+          prChip.className = "chip chip--neutral";
+          prChip.textContent = "Aktif";
+          tdPriority.appendChild(prChip);
+
+          tr.appendChild(tdPic);
+          tr.appendChild(tdCode);
+          tr.appendChild(tdCust);
+          tr.appendChild(tdItem);
+          tr.appendChild(tdStat);
+          tr.appendChild(tdDeadline);
+          tr.appendChild(tdPriority);
+          tbody.appendChild(tr);
+        });
       }
     }
   } catch (e) {

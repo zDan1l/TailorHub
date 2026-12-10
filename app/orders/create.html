@@ -162,7 +162,7 @@
                 <label for="fabricSource">Asal Bahan</label>
                 <select id="fabricSource" class="select">
                   <option value="customer" selected>Bahan Disediakan Customer</option>
-                  <option value="tailor">Bahan Dari Bengkel Jahit</option>
+                  <option value="tailor">Bahan dari Rumah Jahit</option>
                 </select>
               </div>
             </div>
@@ -329,11 +329,20 @@ function toggleDpField(val) {
     var res = await TH.get('/api/customers');
     var list = (res && res.data) || [];
     if (list.length && selectCust) {
-      selectCust.innerHTML = '<option value="">-- Pilih dari database customer --</option>' +
-        list.map(function (c) {
-          var sel = (urlCustomerId && String(c.id) === String(urlCustomerId)) ? ' selected' : '';
-          return '<option value="' + TH.esc(c.id) + '"' + sel + '>' + TH.esc(c.name) + ' (' + TH.esc(c.phone || '-') + ') — ' + TH.esc(c.order_count || 0) + ' Pesanan</option>';
-        }).join('');
+      selectCust.textContent = '';
+      var defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = '-- Pilih dari database customer --';
+      selectCust.appendChild(defaultOpt);
+      list.forEach(function (c) {
+        var opt = document.createElement('option');
+        opt.value = String(c.id);
+        opt.textContent = (c.name || '-') + ' (' + (c.phone || '-') + ') — ' + (c.order_count || 0) + ' Pesanan';
+        if (urlCustomerId && String(c.id) === String(urlCustomerId)) {
+          opt.selected = true;
+        }
+        selectCust.appendChild(opt);
+      });
       if (!urlCustomerId && list[0]) selectCust.value = String(list[0].id);
     }
   } catch (e) {
