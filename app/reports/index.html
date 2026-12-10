@@ -363,10 +363,6 @@
             <svg width="16" height="16"><use href="#i-download"/></svg>
             Ekspor Data
           </a>
-          <a href="../orders/index.html" class="btn btn--primary">
-            <svg width="16" height="16"><use href="#i-plus"/></svg>
-            Tambah Pesanan
-          </a>
         </div>
       </div>
 
@@ -796,19 +792,48 @@
       var topOrders = ro.orders.slice().sort(function (a, b) { return (b.price || 0) - (a.price || 0); }).slice(0, 5);
       var tbody = document.querySelector(".table tbody");
       if (tbody) {
-        tbody.innerHTML = topOrders.map(function (o) {
-          return (
-            "<tr>" +
-              "<td><b>" + TH.esc(o.code) + "</b></td>" +
-              "<td>" + TH.esc(o.customer || "-") + "</td>" +
-              "<td>" + TH.esc(o.type) + "</td>" +
-              "<td>" + TH.esc(o.qty) + " pcs</td>" +
-              "<td><b style='color:var(--ink)'>" + TH.rupiah(o.price) + "</b></td>" +
-              "<td><span class='chip " + TH.statusChip(o.payment_status) + "'>" + TH.esc(o.payment_status) + "</span></td>" +
-              "<td>" + TH.esc(o.deadline || "—") + "</td>" +
-            "</tr>"
-          );
-        }).join("");
+        tbody.textContent = "";
+        topOrders.forEach(function (o) {
+          var tr = document.createElement("tr");
+
+          var tdCode = document.createElement("td");
+          var bCode = document.createElement("b");
+          bCode.textContent = o.code || "-";
+          tdCode.appendChild(bCode);
+
+          var tdCust = document.createElement("td");
+          tdCust.textContent = o.customer || "-";
+
+          var tdType = document.createElement("td");
+          tdType.textContent = o.type || "-";
+
+          var tdQty = document.createElement("td");
+          tdQty.textContent = (o.qty || 0) + " pcs";
+
+          var tdPrice = document.createElement("td");
+          var bPrice = document.createElement("b");
+          bPrice.style.color = "var(--ink)";
+          bPrice.textContent = TH.rupiah(o.price);
+          tdPrice.appendChild(bPrice);
+
+          var tdPay = document.createElement("td");
+          var chip = document.createElement("span");
+          chip.className = "chip " + TH.statusChip(o.payment_status);
+          chip.textContent = o.payment_status || "-";
+          tdPay.appendChild(chip);
+
+          var tdDeadline = document.createElement("td");
+          tdDeadline.textContent = o.deadline || "—";
+
+          tr.appendChild(tdCode);
+          tr.appendChild(tdCust);
+          tr.appendChild(tdType);
+          tr.appendChild(tdQty);
+          tr.appendChild(tdPrice);
+          tr.appendChild(tdPay);
+          tr.appendChild(tdDeadline);
+          tbody.appendChild(tr);
+        });
       }
     }
   } catch (e) {

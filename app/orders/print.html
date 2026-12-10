@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Surat Kerja &amp; Nota Pesanan TH-2033 — TailorHub</title>
-<meta name="description" content="Lembar nota cetak resmi dan surat instruksi pengerjaan jahit bengkel tailor.">
+<meta name="description" content="Lembar nota cetak resmi dan surat instruksi pengerjaan rumah jahit (tailor).">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -117,7 +117,7 @@ td{padding:10px 14px;border:1px solid var(--sand);vertical-align:top;}
       <div style="color:var(--ink-70);">Alamat: Jl. Kemang Raya No. 45, Jakarta Selatan</div>
     </div>
     <div class="box">
-      <div class="box-title">Instruksi Pengerjaan Bengkel</div>
+      <div class="box-title">Instruksi Pengerjaan Produksi</div>
       <div><b>Penjahit Ditugaskan:</b> Mas Budi (MB - Spesialis Jas)</div>
       <div><b>Status Saat Ini:</b> Finishing &amp; Kancing</div>
       <div><b>Fitting Mandiri:</b> Pelanggan menyediakan bahan kain sendiri</div>
@@ -246,48 +246,85 @@ td{padding:10px 14px;border:1px solid var(--sand);vertical-align:top;}
     var backBtn = document.querySelector('.no-print-bar a');
     if (backBtn) backBtn.href = 'index.html';
 
+    function makeEl(tag, text, styleText, className) {
+      var el = document.createElement(tag);
+      if (text !== undefined && text !== null) el.textContent = text;
+      if (styleText) el.style.cssText = styleText;
+      if (className) el.className = className;
+      return el;
+    }
+
     var headRight = document.querySelector('.invoice-head > div:last-child');
     if (headRight) {
-      headRight.innerHTML =
-        '<div style="font-size:1.3rem;font-weight:800;color:var(--ink-900);">SURAT KERJA &amp; NOTA</div>' +
-        '<div style="font-size:1.1rem;font-weight:800;color:var(--clay);margin-top:2px;">' + TH.esc(o.code) + '</div>' +
-        '<div style="font-size:.8rem;color:var(--ink-45);margin-top:4px;">Tgl Masuk: ' + TH.esc(o.entry_date || '-') + '</div>' +
-        '<div style="font-size:.85rem;font-weight:700;color:var(--clay);">Target Selesai: ' + TH.esc(o.deadline || '—') + '</div>';
+      headRight.textContent = '';
+      headRight.appendChild(makeEl('div', 'SURAT KERJA & NOTA', 'font-size:1.3rem;font-weight:800;color:var(--ink-900);'));
+      headRight.appendChild(makeEl('div', o.code || '-', 'font-size:1.1rem;font-weight:800;color:var(--clay);margin-top:2px;'));
+      headRight.appendChild(makeEl('div', 'Tgl Masuk: ' + (o.entry_date || '-'), 'font-size:.8rem;color:var(--ink-45);margin-top:4px;'));
+      headRight.appendChild(makeEl('div', 'Target Selesai: ' + (o.deadline || '—'), 'font-size:.85rem;font-weight:700;color:var(--clay);'));
     }
 
     var boxes = document.querySelectorAll('.info-row .box');
     if (boxes[0]) {
-      boxes[0].innerHTML =
-        '<div class="box-title">Data Pemesan (Customer)</div>' +
-        '<b style="font-size:1.05rem;color:var(--ink);">' + TH.esc(o.customer || '-') + '</b>' +
-        '<div style="color:var(--ink-70);margin-top:2px;">No. WhatsApp: ' + TH.esc(o.customer_phone || '-') + '</div>' +
-        '<div style="color:var(--ink-70);">Alamat: ' + TH.esc(o.customer_address || '-') + '</div>';
+      boxes[0].textContent = '';
+      boxes[0].appendChild(makeEl('div', 'Data Pemesan (Customer)', null, 'box-title'));
+      boxes[0].appendChild(makeEl('b', o.customer || '-', 'font-size:1.05rem;color:var(--ink);'));
+      boxes[0].appendChild(makeEl('div', 'No. WhatsApp: ' + (o.customer_phone || '-'), 'color:var(--ink-70);margin-top:2px;'));
+      boxes[0].appendChild(makeEl('div', 'Alamat: ' + (o.customer_address || '-'), 'color:var(--ink-70);'));
     }
     if (boxes[1]) {
-      boxes[1].innerHTML =
-        '<div class="box-title">Instruksi Pengerjaan Bengkel</div>' +
-        '<div><b>Penjahit Ditugaskan:</b> ' + TH.esc(o.assignee || 'Tim Produksi') + '</div>' +
-        '<div><b>Status Saat Ini:</b> ' + TH.esc(o.production_status) + '</div>' +
-        '<div><b>Catatan:</b> ' + TH.esc(o.notes || o.detail || '-') + '</div>';
+      boxes[1].textContent = '';
+      boxes[1].appendChild(makeEl('div', 'Instruksi Pengerjaan Produksi', null, 'box-title'));
+      [
+        ['Penjahit Ditugaskan: ', o.assignee || 'Tim Produksi'],
+        ['Status Saat Ini: ', o.production_status || '-'],
+        ['Catatan: ', o.notes || o.detail || '-']
+      ].forEach(function (pair) {
+        var row = document.createElement('div');
+        row.appendChild(makeEl('b', pair[0]));
+        row.appendChild(document.createTextNode(pair[1]));
+        boxes[1].appendChild(row);
+      });
     }
 
     var tbody = document.querySelector('table tbody');
     if (tbody) {
       var unitPrice = o.qty ? Math.round((o.price || 0) / o.qty) : (o.price || 0);
-      tbody.innerHTML =
-        '<tr><td>1</td><td><b>' + TH.esc(o.type) + '</b><div style="font-size:.8rem;color:var(--ink-70);margin-top:3px;">' +
-        TH.esc(o.detail || '') + (o.notes ? '<br>' + TH.esc(o.notes) : '') + '</div></td>' +
-        '<td style="text-align:center;">' + TH.esc(o.qty) + ' Pcs</td>' +
-        '<td class="num">' + TH.rupiah(unitPrice) + '</td>' +
-        '<td class="num"><b>' + TH.rupiah(o.price) + '</b></td></tr>';
+      tbody.textContent = '';
+      var tr = document.createElement('tr');
+      tr.appendChild(makeEl('td', '1'));
+
+      var tdDesc = document.createElement('td');
+      tdDesc.appendChild(makeEl('b', o.type || '-'));
+      var subDiv = makeEl('div', null, 'font-size:.8rem;color:var(--ink-70);margin-top:3px;');
+      subDiv.appendChild(document.createTextNode(o.detail || ''));
+      if (o.notes) {
+        subDiv.appendChild(document.createElement('br'));
+        subDiv.appendChild(document.createTextNode(o.notes));
+      }
+      tdDesc.appendChild(subDiv);
+      tr.appendChild(tdDesc);
+
+      tr.appendChild(makeEl('td', (o.qty || 0) + ' Pcs', 'text-align:center;'));
+      tr.appendChild(makeEl('td', TH.rupiah(unitPrice), null, 'num'));
+      var tdTotal = makeEl('td', null, null, 'num');
+      tdTotal.appendChild(makeEl('b', TH.rupiah(o.price)));
+      tr.appendChild(tdTotal);
+      tbody.appendChild(tr);
     }
 
     var calcBox = document.querySelector('.calc-box');
     if (calcBox) {
-      calcBox.innerHTML =
-        '<div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Total Biaya:</span><b>' + TH.rupiah(o.price) + '</b></div>' +
-        '<div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--green);"><span>Telah Dibayar:</span><b>- ' + TH.rupiah(d.paid) + '</b></div>' +
-        '<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:2px solid var(--ink-900);font-size:1.1rem;color:var(--red);"><b>Sisa Pelunasan:</b><b>' + TH.rupiah(d.sisa) + '</b></div>';
+      calcBox.textContent = '';
+      [
+        ['Total Biaya:', TH.rupiah(o.price), 'display:flex;justify-content:space-between;padding:4px 0;', false],
+        ['Telah Dibayar:', '- ' + TH.rupiah(d.paid), 'display:flex;justify-content:space-between;padding:4px 0;color:var(--green);', false],
+        ['Sisa Pelunasan:', TH.rupiah(d.sisa), 'display:flex;justify-content:space-between;padding:8px 0;border-top:2px solid var(--ink-900);font-size:1.1rem;color:var(--red);', true]
+      ].forEach(function (item) {
+        var row = makeEl('div', null, item[2]);
+        row.appendChild(makeEl(item[3] ? 'b' : 'span', item[0]));
+        row.appendChild(makeEl('b', item[1]));
+        calcBox.appendChild(row);
+      });
     }
   } catch (e) {
     console.error(e);
